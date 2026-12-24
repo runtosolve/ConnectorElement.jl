@@ -17,7 +17,7 @@ struct TabularHardening
     end
 end
 
-"yield force and slope at the plastic motion p (constant beyond the last point)"
+"Yield force and slope at the plastic motion p (constant beyond the last point)."
 function yield_force(h::TabularHardening, p)
     F = h.F; pp = h.p
     n = length(F)
@@ -27,7 +27,7 @@ function yield_force(h::TabularHardening, p)
     return F[i] + H * (p - pp[i]), H
 end
 
-"smallest hardening slope (including the zero slope beyond the table)"
+"Smallest hardening slope (including the zero slope beyond the table)."
 function min_slope(h::TabularHardening)
     length(h.F) == 1 && return 0.0
     return min(0.0, minimum(diff(h.F) ./ diff(h.p)))

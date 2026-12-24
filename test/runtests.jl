@@ -21,4 +21,5 @@ const FAST_P = [0.0, 0.108379, 0.275670, 0.722158]
     @testset verbose = true "element" begin;    include("test_element.jl");    end
     @testset verbose = true "ferrite" begin;    include("test_ferrite.jl");    end
     @testset verbose = true "pinching4" begin;  include("test_pinching4.jl");  end
+    @testset verbose = true "fixes" begin;      include("test_fixes.jl");      end
 end

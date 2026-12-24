@@ -40,6 +40,7 @@ end
 
 Inverse of `cardan_matrix`: φ2 = asin(R13), φ1 = atan(-R23, R33), φ3 = atan(-R12, R11).
 Throws near the gimbal singularity |cos φ2| < 1e-6, warns once if |φ2| > 1.2.
+See also `cardan_angles(R, φ0)` for angles relative to a reference.
 """
 @inline function cardan_angles(R::AbstractMatrix)
     c2 = sqrt(R[2, 3]^2 + R[3, 3]^2)
@@ -51,4 +52,27 @@ Throws near the gimbal singularity |cos φ2| < 1e-6, warns once if |φ2| > 1.2.
     φ1 = atan(-R[2, 3], R[3, 3])
     φ3 = atan(-R[1, 2], R[1, 1])
     return SVector(φ1, φ2, φ3)
+end
+
+"""
+    cardan_angles(R, φ0) -> SVector{3}
+
+Cardan angles of `R` relative to the reference angles `φ0`, i.e. `cardan_angles(R) - φ0`
+with the angles 1 and 3 evaluated inside the `atan`, so that there is no 2π wrap when `φ0`
+is near ±π. Same singularity checks as `cardan_angles(R)`.
+"""
+@inline function cardan_angles(R::AbstractMatrix, φ0::AbstractVector)
+    c2 = sqrt(R[2, 3]^2 + R[3, 3]^2)
+    c2 < 1e-6 && throw(DomainError(c2, "Cardan angles are singular (|φ2| ≈ π/2); the connector rotation is too large"))
+    x = R[1, 3]
+    x = x > 1 ? one(x) : (x < -1 ? -one(x) : x)
+    φ2 = asin(x)
+    abs(φ2) > 1.2 && @warn "Cardan angle |φ2| > 1.2 rad: close to gimbal singularity" maxlog = 1
+    return SVector(_atan_rel(-R[2, 3], R[3, 3], φ0[1]), φ2 - φ0[2], _atan_rel(-R[1, 2], R[1, 1], φ0[3]))
+end
+
+# atan(y, x) - φ0, evaluated as the angle of (x, y) rotated by -φ0
+@inline function _atan_rel(y, x, φ0)
+    s, c = sincos(φ0)
+    return atan(y * c - x * s, x * c + y * s)
 end

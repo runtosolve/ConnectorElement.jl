@@ -44,13 +44,15 @@ Pinching4 hysteresis (pinching, cyclic damage) on connector component `c` (one c
 `rDispP, rForceP, uForceP, rDispN, rForceN, uForceN`, `gammaK1..4, gammaKLimit`, `gammaD1..4,
 gammaDLimit`, `gammaF1..4, gammaFLimit`, `gE`), with the OpenSees Pinching4 meaning. The elastic stiffness of
 component `c` in the `ConnectorBehavior` must equal `k0 = stress1p/strain1p`.
+Throws an `ArgumentError` unless 0 < strain1p < strain2p < strain3p < strain4p, 0 > strain1n > ... > strain4n,
+stress1p > 0 and stress1n < 0.
 
 `response` is a pure function of the committed state and the total component motion `q`.
 """
 struct Pinching4 <: AbstractComponentModel
     c::Int
-    k0::Float64
-    h::TabularHardening           # equivalent isotropic hardening (positive side), for slope validation
+    k0::Float64                   # initial stiffness stress1p/strain1p (positive side)
+    k0n::Float64                  # initial stiffness stress1n/strain1n (negative side)
     envPosStrain::SVector{6,Float64}
     envPosStress::SVector{6,Float64}
     envNegStrain::SVector{6,Float64}
@@ -74,6 +76,12 @@ function Pinching4(c::Integer, p)
     Fn = SVector(f(:stress1n), f(:stress2n), f(:stress3n), f(:stress4n))
     dmg = String(p.dmgtype)
     dmg in ("energy", "cycle") || throw(ArgumentError("dmgtype must be \"energy\" or \"cycle\""))
+    (sp[1] > 0 && sp[1] < sp[2] < sp[3] < sp[4]) ||
+        throw(ArgumentError("Pinching4: need 0 < strain1p < strain2p < strain3p < strain4p"))
+    (sn[1] < 0 && sn[1] > sn[2] > sn[3] > sn[4]) ||
+        throw(ArgumentError("Pinching4: need 0 > strain1n > strain2n > strain3n > strain4n"))
+    Fp[1] > 0 || throw(ArgumentError("Pinching4: stress1p must be positive"))
+    Fn[1] < 0 || throw(ArgumentError("Pinching4: stress1n must be negative"))
     # SetEnvelop
     kp = Fp[1] / sp[1]; kn = Fn[1] / sn[1]
     k = max(kp, kn)
@@ -96,8 +104,7 @@ function Pinching4(c::Integer, p)
         en += 0.5 * (eNF[j] + eNF[j+1]) * (eNS[j+1] - eNS[j])
     end
     cap = f(:gE) * max(ep, en)
-    k0, h = _positive_backbone_hardening(p)
-    return Pinching4(Int(c), k0, h, ePS, ePF, eNS, eNF, kEP, kEN, cap, dmg == "cycle",
+    return Pinching4(Int(c), kp, kn, ePS, ePF, eNS, eNF, kEP, kEN, cap, dmg == "cycle",
                      f(:rDispP), f(:rForceP), f(:uForceP), f(:rDispN), f(:rForceN), f(:uForceN),
                      SVector(f(:gammaK1), f(:gammaK2), f(:gammaK3), f(:gammaK4)), f(:gammaKLimit),
                      SVector(f(:gammaD1), f(:gammaD2), f(:gammaD3), f(:gammaD4)), f(:gammaDLimit),
@@ -113,7 +120,9 @@ function initial_state(m::Pinching4)
                           0.0, 0.0, 0.0)
 end
 
-plastic_motion(m::Pinching4, st::Pinching4State) = (SVector(st.strain - st.stress / m.k0), st.pcum)
+# Plastic motion = strain - stress/k0, with the initial stiffness of the side of the current force.
+_k0_side(m::Pinching4, stress) = stress < 0 ? m.k0n : m.k0
+plastic_motion(m::Pinching4, st::Pinching4State) = (SVector(st.strain - st.stress / _k0_side(m, st.stress)), st.pcum)
 
 # ---- envelope evaluation ----------------------------------------------------------------
 function _posEnvlp(u, D::SVector{6,Float64}, e::SVector{6,Float64})
@@ -467,8 +476,8 @@ function pinching4_step(m::Pinching4, c::Pinching4State, strain::Float64)
 
     # --- commitState ---
     rate = abs(du) > 1e-12 ? du : c.rate
-    up_old = c.strain - c.stress / m.k0
-    up_new = strain - Tstress / m.k0
+    up_old = c.strain - c.stress / _k0_side(m, c.stress)
+    up_new = strain - Tstress / _k0_side(m, Tstress)
     cnew = Pinching4State(Tstate, strain, Tstress, rate, lowS, lowF, hghS, hghF, TminD, TmaxD, Tenergy,
                           TgK, TgD, TgF, TnCycle, kPos * (1.0 - gKU), kNeg * (1.0 - gKU),
                           TmaxD * (1.0 + TgD), TminD * (1.0 + TgD), gKU, gFU,

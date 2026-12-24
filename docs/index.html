@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How ConnectorElement.jl works</title>
-<meta name="description" content="How ConnectorElement.jl works: a two-node, six-component connector element for Ferrite.jl, similar to the Abaqus CONN3D2 (Cartesian + Cardan). Interactive 3D view of the three axes types, the six springs, plasticity and the Newton loop.">
+<meta name="description" content="How ConnectorElement.jl works: a two-node, six-component connector element for Ferrite.jl, with translational springs and Cardan-angle rotational springs. Interactive 3D view of the three axes types, the six springs, plasticity and the Newton loop.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
 <style>
@@ -113,7 +113,7 @@ pre{background:var(--card);border-radius:10px;padding:14px;font-size:13.5px;line
 
 <section>
 <h2>The six components</h2>
-<p>Each node brings six dofs from Ferrite, so the element works on 12 numbers: u<sub>A</sub>, θ<sub>A</sub>, u<sub>B</sub>, θ<sub>B</sub>. These become six relative motions in the frame at A, and each one gets its own spring. A component with K = 0 and no plastic model is free, which is what Abaqus CARTESIAN does for 4 to 6.</p>
+<p>Each node brings six dofs from Ferrite, so the element works on 12 numbers: u<sub>A</sub>, θ<sub>A</sub>, u<sub>B</sub>, θ<sub>B</sub>. These become six relative motions in the frame at A, and each one gets its own spring. A component with K = 0 and no plastic model is free, so a translation-only connector is just K4–K6 = 0.</p>
 <div class="comps" id="comps"></div>
 </section>
 
@@ -121,7 +121,7 @@ pre{background:var(--card);border-radius:10px;padding:14px;font-size:13.5px;line
 <h2>Three ways to set the axes</h2>
 <p>All three give the same answer for small motions without rotation of A. They differ when node A rotates, and the difference grows with the offset between the nodes.</p>
 <div class="modes">
-<div class="mode"><h3>Large rotations</h3><p><code>LargeRotations()</code></p><p>Frame = R<sub>A</sub>·E0, with R<sub>A</sub> built from θ<sub>A</sub>. CU = frameᵀ(x<sub>B</sub> − x<sub>A</sub>) − initial. Rotations are Cardan angles of B relative to A.</p><p>Exact for any rigid rotation. Tangent includes the geometric terms (by automatic differentiation).</p><p class="use">Package default; same as Abaqus CARTESIAN + CARDAN.</p></div>
+<div class="mode"><h3>Large rotations</h3><p><code>LargeRotations()</code></p><p>Frame = R<sub>A</sub>·E0, with R<sub>A</sub> built from θ<sub>A</sub>. CU = frameᵀ(x<sub>B</sub> − x<sub>A</sub>) − initial. Rotations are Cardan angles of B relative to A.</p><p>Exact for any rigid rotation. Tangent includes the geometric terms (by automatic differentiation).</p><p class="use">Package default; exact for finite rotations.</p></div>
 <div class="mode"><h3>Small rotations</h3><p><code>SmallRotations()</code></p><p>CU = E0ᵀ(u<sub>B</sub> − u<sub>A</sub> + D × θ<sub>A</sub>), CUR = E0ᵀ(θ<sub>B</sub> − θ<sub>A</sub>). The first-order version of large rotations; constant 6×12 matrix.</p><p>Zero for small rigid motions, so it is consistent with linear (small-rotation) shells, beams and rigid links.</p><p class="use">For large models with small rotations; about 3× faster than large rotations.</p></div>
 <div class="mode"><h3>Fixed axes</h3><p><code>FixedAxes()</code></p><p>CU = E0ᵀ(u<sub>B</sub> − u<sub>A</sub>), CUR = E0ᵀ(θ<sub>B</sub> − θ<sub>A</sub>). Frame never turns.</p><p>With an offset, a rigid rotation reads as slip, and the forces form a couple that nothing balances.</p><p class="use">For springs along fixed global directions (supports, soil springs), nodes without rotations, and reproducing fixed-axis models.</p></div>
 </div>
@@ -180,7 +180,7 @@ commit_connectors!(set)         restore_connectors!(set)
 res = connector_results(set)    # CU, CUR, CTF, CTM, CUP, CUPEQ</code></pre>
 </div>
 <p class="note">K4 to K6 above are placeholders to show the input; use values from tests or a rotational-stiffness model of the fastener.</p>
-<p>Checked by 3485 tests (Julia 1.12). With fixed axes and K4–K6 = 0, the results match an independent reference implementation of the coupled spring exactly over a cyclic plastic path; the Pinching4 model reproduces the OpenSees Pinching4 logic exactly. On a two-plate test with large rotations and plasticity, the results match Abaqus CONN3D2 (Cartesian, Cardan) at 99.95 to 99.99999 %. A rigid rotation of up to 1 rad gives zero force with LargeRotations. The tangent matches finite differences, and Newton converges quadratically. Cost per connector per iteration: about 28 µs with LargeRotations, 10 µs with SmallRotations.</p>
+<p>Checked by 3485 tests (Julia 1.12). With fixed axes and K4–K6 = 0, the results match an independent reference implementation of the coupled spring exactly over a cyclic plastic path; the Pinching4 model reproduces the OpenSees Pinching4 logic exactly. A rigid rotation of up to 1 rad gives zero force with LargeRotations. The tangent matches finite differences, and Newton converges quadratically. Cost per connector per iteration: about 28 µs with LargeRotations, 10 µs with SmallRotations.</p>
 </section>
 
 <p class="note" style="margin-top:28px">ConnectorElement.jl · MIT License · <a href="https://github.com/runtosolve/ConnectorElement.jl">GitHub repository</a></p>

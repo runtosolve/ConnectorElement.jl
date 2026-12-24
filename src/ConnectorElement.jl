@@ -1,7 +1,7 @@
 """
     ConnectorElement
 
-Ferrite.jl equivalent of the Abaqus CONN3D2 connector (CARTESIAN + CARDAN): two nodes with
+Two-node connector element for Ferrite.jl (translational springs plus Cardan-angle rotational springs): two nodes with
 6 dofs each (u, θ), six connector components (three translational and three rotational
 springs) with elastic response plus tabular isotropic-hardening plasticity, and connector
 axes that follow node A by default (`LargeRotations`), with `SmallRotations` and `FixedAxes`

@@ -1,4 +1,4 @@
-# Abaqus-style connector output.
+# Connector output.
 
 """
     connector_results(set) -> NamedTuple
@@ -36,7 +36,7 @@ end
 """
     connector_rows(set; time = 0.0) -> Vector{NamedTuple}
 
-One NamedTuple per connector with Abaqus-style columns: `time`, `label`, `node_a`, `node_b`,
+One NamedTuple per connector with columns: `time`, `label`, `node_a`, `node_b`,
 `CU1`-`CU3`, `CUR1`-`CUR3`, `CTF1`-`CTF3`, `CTM1`-`CTM3`, `CUP1`-`CUP6` and `CUPEQ1`... (one per
 plastic model). See `connector_results`.
 """

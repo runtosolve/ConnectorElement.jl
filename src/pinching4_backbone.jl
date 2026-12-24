@@ -1,9 +1,9 @@
-# Pinching4 backbone -> Abaqus-style CONN3D2 tabular plasticity.
+# Pinching4 backbone -> tabular isotropic hardening.
 
 """
     pinching4_hardening(p) -> (k0, TabularHardening)
 
-Converts a symmetric Pinching4 backbone to Abaqus-style CONN3D2 tabular hardening (use it with
+Converts a symmetric Pinching4 backbone to tabular isotropic hardening (use it with
 `Plasticity(c, h)` or `CoupledPlasticity((1, 3), h)`; no pinching, no damage):
 
     k0 = stress1p / strain1p

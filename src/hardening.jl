@@ -2,7 +2,7 @@
     TabularHardening(F, p)
 
 Piecewise-linear isotropic hardening: yield force `F[i]` at accumulated plastic motion `p[i]`
-(Abaqus *Connector Hardening, tabular). Constant beyond the last point.
+Constant beyond the last point.
 """
 struct TabularHardening
     F::Vector{Float64}

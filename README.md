@@ -1,7 +1,7 @@
 # ConnectorElement.jl
 
-A [Ferrite.jl](https://github.com/Ferrite-FEM/Ferrite.jl) equivalent of the Abaqus `CONN3D2`
-connector (CARTESIAN + CARDAN): two nodes with six dofs each (`u`, `θ`), six connector components
+A connector element for [Ferrite.jl](https://github.com/Ferrite-FEM/Ferrite.jl): two nodes with six
+dofs each (`u`, `θ`), six connector components
 (three translational and three rotational springs), elastic plus tabular isotropic-hardening
 plasticity (single components or coupled groups), and three axes types: `LargeRotations()` (axes
 follow node A exactly), `SmallRotations()` (linearized) and `FixedAxes()` (axes fixed in space).
@@ -21,7 +21,7 @@ add_connector_entries!(sp, set)               # sparsity
 assemble_connectors!(K, f, set, u)            # tangent and internal force
 commit_connectors!(set)                       # after the last assembly at an accepted u
 restore_connectors!(set)                      # cut-back
-connector_rows(set; time = t)                 # Abaqus-style output rows
+connector_rows(set; time = t)                 # output rows (one per connector)
 ```
 
 `node_a` and `node_b` are node numbers (an `Int` or vectors of `Int`, one pair per connector) and
@@ -51,8 +51,8 @@ nonlinear solver can catch it and cut the step back (then call `restore_connecto
 
 Two ways to use a Pinching4 backbone for a fastener (e.g. the two shear components, 1 and 3):
 
-1. **Abaqus-equivalent isotropic hardening (CONN3D2 tabular plasticity).** `pinching4_hardening(p)` converts
-   the (symmetric) backbone to an Abaqus-style `*Connector Hardening, definition=TABULAR` table:
+1. **Isotropic tabular hardening.** `pinching4_hardening(p)` converts the (symmetric) backbone to a
+   `TabularHardening` table:
    `k0 = stress1p/strain1p`, `F = (stress1p..stress4p)`, plastic motion `up = strain_i − F_i/k0` with
    `up[1] = 0`. It returns `(k0, TabularHardening)`; use it with `CoupledPlasticity((1, 3), h)` (radial
    potential, no pinching, no damage). It needs only the backbone fields and throws an `ArgumentError` for
@@ -71,8 +71,8 @@ Two ways to use a Pinching4 backbone for a fastener (e.g. the two shear componen
 k0, h = pinching4_hardening(p)                       # p = Pinching4 NamedTuple
 b = ConnectorBehavior(elastic = (k0, 2.9e7, k0, 5e3, 2e3, 5e3),
                       plastic = (Pinching4(1, p), Pinching4(3, p)))      # true Pinching4
-b_abq = ConnectorBehavior(elastic = (k0, 2.9e7, k0, 5e3, 2e3, 5e3),
-                          plastic = CoupledPlasticity((1, 3), h))        # CONN3D2 equivalent
+b_iso = ConnectorBehavior(elastic = (k0, 2.9e7, k0, 5e3, 2e3, 5e3),
+                          plastic = CoupledPlasticity((1, 3), h))        # isotropic hardening
 ```
 
 Reference histories from an independent implementation of the OpenSees Pinching4 logic are in `test/data/`; the

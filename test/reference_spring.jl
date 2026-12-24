@@ -6,7 +6,7 @@ struct RefConnectorBehavior
     k1::Float64
     k2::Float64
     k3::Float64
-    hard_F::Vector{Float64}     # yield force vs plastic motion (Abaqus *Connector Hardening, tabular)
+    hard_F::Vector{Float64}     # yield force vs plastic motion (tabular hardening)
     hard_p::Vector{Float64}
 end
 

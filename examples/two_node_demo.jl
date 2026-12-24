@@ -1,4 +1,4 @@
-# Two-node demo: one CONN3D2-style connector between node A and node B; B gets a prescribed
+# Two-node demo: one six-component connector between node A and node B; B gets a prescribed
 # finite rotation about z and a translation along x; the remaining dofs of B are
 # solved by Newton iteration. Run with:  julia --project=test examples/two_node_demo.jl
 using Ferrite, LinearAlgebra, SparseArrays, ConnectorElement

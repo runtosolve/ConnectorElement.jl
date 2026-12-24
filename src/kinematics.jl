@@ -20,7 +20,7 @@ struct SmallRotations <: AbstractKinematics end
 """
     LargeRotations(; geometric_stiffness = true)
 
-Finite kinematics of Abaqus CONN3D2 with CARTESIAN + CARDAN: axes follow node A.
+Finite-rotation kinematics (translations plus Cardan angles): the connector axes follow node A.
 `geometric_stiffness = false` drops the term G = ∂²(Q̄·q)/∂d² from the tangent.
 """
 struct LargeRotations <: AbstractKinematics

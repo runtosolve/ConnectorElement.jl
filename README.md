@@ -6,6 +6,9 @@ connector (CARTESIAN + CARDAN): two nodes with six dofs each (`u`, `θ`), six co
 plasticity (single components or coupled groups), and three axes types: `LargeRotations()` (axes
 follow node A exactly), `SmallRotations()` (linearized) and `FixedAxes()` (axes fixed in space).
 
+**Documentation:** [interactive explainer](https://runtosolve.github.io/ConnectorElement.jl/) (3D view of
+the three axes types, the six springs, plasticity and the Newton loop; source in `docs/index.html`).
+
 ```julia
 using Ferrite, ConnectorElement
 

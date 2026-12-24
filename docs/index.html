@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How ConnectorElement.jl works</title>
+<meta name="description" content="How ConnectorElement.jl works: a two-node, six-component connector element for Ferrite.jl, similar to the Abaqus CONN3D2 (Cartesian + Cardan). Interactive 3D view of the three axes types, the six springs, plasticity and the Newton loop.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+a{color:var(--a)}
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#dff1f7);--sub:light-dark(#3d5a66,#9fc0cc);--line:light-dark(#9cc3d1,#24505f);--card:light-dark(#ffffff,#0b2f3d);--acc:#ff2e7e;--a:light-dark(#0a6f99,#5cc8f0);--b:light-dark(#6b4bd6,#b39dff);--ghost:light-dark(#8aa9b5,#4f7685)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em}
+main{max-width:1240px;margin:0 auto;padding:28px 20px 60px}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;font-weight:500;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,50px);max-width:20ch}
+h2{font-size:clamp(24px,3vw,32px);margin-bottom:10px}
+p{max-width:70ch;margin:8px 0}
+.lede{font-size:17px;color:var(--sub);margin-top:12px}
+section{padding:34px 0;border-top:2px solid var(--line)}
+section:first-of-type{border-top:0}
+.hero{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:22px;margin-top:22px;align-items:start}
+@media(max-width:880px){.hero{grid-template-columns:minmax(0,1fr)}}
+figure{margin:0}
+figcaption{font-size:14px;color:var(--sub);margin-top:8px;max-width:70ch}
+svg{display:block;width:100%;height:auto}
+.panel{background:var(--card);border-radius:10px;padding:14px}
+.ctl{display:grid;gap:10px}
+.ctl label{display:grid;grid-template-columns:7.5em minmax(0,1fr) 4.2em;align-items:center;gap:8px;font-size:14px}
+.ctl output{font-variant-numeric:tabular-nums;text-align:right;font-size:14px}
+input[type=range]{width:100%;height:32px;accent-color:var(--acc)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button,.pre button{font:500 14px Inter,sans-serif;min-height:40px;padding:6px 12px;border-radius:8px;border:1.5px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.pre{display:flex;flex-wrap:wrap;gap:6px}
+.pre button:hover,.seg button:hover{border-color:var(--acc)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 16px;margin-top:12px}
+.ctl2{display:grid;gap:4px}
+.ctl2 b{font-size:14px}
+.ctl2 label{display:grid;grid-template-columns:2.2em minmax(0,1fr) 3.6em;align-items:center;gap:6px;font-size:13px}
+.ctl2 output{text-align:right;font-variant-numeric:tabular-nums;font-size:13px}
+.ctl2 input[type=range]{height:28px}
+.t6{font-size:13px}.t6 th,.t6 td{padding:5px 5px}
+@media(max-width:460px){.g2{grid-template-columns:minmax(0,1fr)}}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+tr.sel td{color:var(--acc);font-weight:600}
+.note{font-size:14px;color:var(--sub)}
+.comps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}
+@media(max-width:760px){.comps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:460px){.comps{grid-template-columns:minmax(0,1fr)}}
+.comp{background:var(--card);border-radius:10px;padding:12px;display:grid;grid-template-columns:56px minmax(0,1fr);gap:10px;align-items:center}
+.comp b{font-family:"Space Grotesk",sans-serif;font-weight:500;font-size:18px}
+.comp span{display:block;font-size:13px;color:var(--sub)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+@media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}}
+pre{background:var(--card);border-radius:10px;padding:14px;font-size:13.5px;line-height:1.5;margin:0}
+.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}
+@media(max-width:820px){.modes{grid-template-columns:minmax(0,1fr)}}
+.mode{background:var(--card);border-radius:10px;padding:14px}
+.mode h3{font:500 19px "Space Grotesk",sans-serif;margin:0 0 6px}
+.mode p{font-size:14.5px;margin:4px 0}
+.mode .use{color:var(--acc);font-weight:600}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<section>
+<h1>Six springs between two nodes that both move and rotate</h1>
+<p class="lede">ConnectorElement.jl joins two Ferrite nodes with six springs: three in translation (force per length) and three in rotation (moment per radian), measured in connector axes attached to node A. Both nodes move and rotate (six dofs each): A's rotation turns the axes, and B's rotation is measured relative to them by the three rotational springs. Drag the view to orbit, twist node A about the fastener axis y, tilt it about x or z, or move either node, and compare the six components (three slips, three relative rotations) for the three axes types.</p>
+<p class="note">Source, installation and API: <a href="https://github.com/runtosolve/ConnectorElement.jl">github.com/runtosolve/ConnectorElement.jl</a></p>
+<div class="hero">
+<figure>
+<svg id="v3" viewBox="0 0 640 470" role="img" aria-label="3D view of a fastener connector: node A on the top plate with local axes x, y (fastener axis) and z, node B on the bottom plate. The pink arrow is the relative translation the springs measure." style="touch-action:none;cursor:grab">
+<defs><marker id="ah3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker></defs>
+<g id="v3g"></g>
+</svg>
+<figcaption>3D view, drag to orbit. Lowercase x, y, z are the connector (local) axes; uppercase X, Y, Z are the global axes, and the node sliders are in global components. Pink axes: the connector axes at A (y is the fastener axis). Purple axes: node B's orientation. The pink dashed dot is where B would be if it were carried rigidly by A; the pink arrow from there to B is the relative translation (CU1, CU2, CU3). Relative rotations (CUR1, CUR2, CUR3) are B's orientation seen from A's axes: Cardan angles for large rotations, θ<sub>B</sub> − θ<sub>A</sub> otherwise.</figcaption>
+</figure>
+<div class="panel">
+<div class="seg" role="group" aria-label="Axes option (3D)">
+<button id="n3C" aria-pressed="true">Large rotations</button>
+<button id="n3L" aria-pressed="false">Small rotations</button>
+<button id="n3F" aria-pressed="false">Fixed axes</button>
+</div>
+<div class="g2" id="sl3"></div>
+<div class="ctl" style="margin-top:8px"><label for="d3"><span>Offset A→B</span><input id="d3" type="range" min="0" max="3" step="0.1" value="2"><output id="od3"></output></label></div>
+<div class="pre" style="margin-top:10px">
+<button id="r1">Twist A + slip</button>
+<button id="r2">Tilt A</button>
+<button id="r3">Combined tilt</button>
+<button id="r4">Rigid rotation</button>
+<button id="r0">Reset</button>
+</div>
+<div class="scroll" style="margin-top:12px">
+<table class="t6" aria-label="Six connector components for each axes option">
+<thead><tr><th>Option</th><th>CU1</th><th>CU2</th><th>CU3</th><th>CUR1</th><th>CUR2</th><th>CUR3</th></tr></thead>
+<tbody id="q3"></tbody>
+</table>
+</div>
+<p class="note" id="m3"></p>
+</div>
+</div>
+</section>
+
+
+<section>
+<h2>The six components</h2>
+<p>Each node brings six dofs from Ferrite, so the element works on 12 numbers: u<sub>A</sub>, θ<sub>A</sub>, u<sub>B</sub>, θ<sub>B</sub>. These become six relative motions in the frame at A, and each one gets its own spring. A component with K = 0 and no plastic model is free, which is what Abaqus CARTESIAN does for 4 to 6.</p>
+<div class="comps" id="comps"></div>
+</section>
+
+<section>
+<h2>Three ways to set the axes</h2>
+<p>All three give the same answer for small motions without rotation of A. They differ when node A rotates, and the difference grows with the offset between the nodes.</p>
+<div class="modes">
+<div class="mode"><h3>Large rotations</h3><p><code>LargeRotations()</code></p><p>Frame = R<sub>A</sub>·E0, with R<sub>A</sub> built from θ<sub>A</sub>. CU = frameᵀ(x<sub>B</sub> − x<sub>A</sub>) − initial. Rotations are Cardan angles of B relative to A.</p><p>Exact for any rigid rotation. Tangent includes the geometric terms (by automatic differentiation).</p><p class="use">Package default; same as Abaqus CARTESIAN + CARDAN.</p></div>
+<div class="mode"><h3>Small rotations</h3><p><code>SmallRotations()</code></p><p>CU = E0ᵀ(u<sub>B</sub> − u<sub>A</sub> + D × θ<sub>A</sub>), CUR = E0ᵀ(θ<sub>B</sub> − θ<sub>A</sub>). The first-order version of large rotations; constant 6×12 matrix.</p><p>Zero for small rigid motions, so it is consistent with linear (small-rotation) shells, beams and rigid links.</p><p class="use">For large models with small rotations; about 3× faster than large rotations.</p></div>
+<div class="mode"><h3>Fixed axes</h3><p><code>FixedAxes()</code></p><p>CU = E0ᵀ(u<sub>B</sub> − u<sub>A</sub>), CUR = E0ᵀ(θ<sub>B</sub> − θ<sub>A</sub>). Frame never turns.</p><p>With an offset, a rigid rotation reads as slip, and the forces form a couple that nothing balances.</p><p class="use">For springs along fixed global directions (supports, soil springs), nodes without rotations, and reproducing fixed-axis models.</p></div>
+</div>
+</section>
+
+<section>
+<h2>What each spring does with its motion</h2>
+<div class="two">
+<figure>
+<svg id="bb" viewBox="0 0 560 330" role="img" aria-label="Force against slip for an example fastener: a stiff elastic rise to 850 lbf, hardening to 2125 lbf, then softening to 782 lbf and a flat tail."></svg>
+<figcaption>Per-component backbone. Elastic slope K up to the first table force, then tabular hardening: force against equivalent plastic slip, flat beyond the last point. Example fastener values (K = 474 899 lbf/in).</figcaption>
+</figure>
+<figure>
+<svg id="yc" viewBox="0 0 560 330" role="img" aria-label="Yield circle in the plane of component 1 and component 3 forces. A trial force outside the circle is pulled back along the radius to the circle, which grows with plastic slip."></svg>
+<figcaption>Coupled shear plasticity on components 1 and 3, a typical choice for fasteners loaded in shear. The two shear forces share one yield force: √(F1² + F3²) ≤ Fy(p). A trial force outside is pulled back toward the centre (radial return), and the plastic slip goes in the same direction. Component 2 stays elastic.</figcaption>
+</figure>
+</div>
+</section>
+
+<section>
+<h2>One Newton iteration, step by step</h2>
+<figure>
+<svg id="fl" viewBox="0 0 1180 250" role="img" aria-label="Flow: Ferrite displacements are gathered into 12 element dofs, turned into 6 relative motions, passed to the behaviour for forces and stiffness, turned into element force and tangent, and assembled into the global system. On convergence the state is committed; on a cut-back it is restored."></svg>
+<figcaption>The behaviour is always evaluated from the last committed state and the current total motion, so repeating an iteration or cutting back a load step gives the same answer. Commit once, after the last assembly at the accepted displacement.</figcaption>
+</figure>
+</section>
+
+<section>
+<h2>How to call it</h2>
+<div class="two">
+<pre><code>using Ferrite, ConnectorElement
+
+fas = ConnectorBehavior(;
+    name    = "screw_fastener",
+    elastic = (474898.87, 2.9e7, 474898.87,   # K1 K2 K3  lbf/in
+               5.0e3, 5.0e3, 0.0),            # K4 K5 K6  lbf·in/rad
+    plastic = (CoupledPlasticity((1, 3),
+        TabularHardening([850.078, 2125.196, 1700.157, 781.577],
+                         [0.0, 0.12505, 0.20879, 0.89330])),))
+# or plastic = (Pinching4(1, p), Pinching4(3, p))  for pinched, degrading hysteresis
+
+set = ConnectorSet("screws", fas, dh, node_a, node_b;
+                   kinematics = LargeRotations())   # or SmallRotations(), FixedAxes()</code></pre>
+<pre><code>sp = init_sparsity_pattern(dh)
+add_connector_entries!(sp, set)
+K  = allocate_matrix(sp)
+
+# inside each Newton iteration
+asm = start_assemble(K, r)
+# ... shells, beams ...
+assemble_connectors!(asm, set, u)
+
+# after a step converges        # after a cut-back
+commit_connectors!(set)         restore_connectors!(set)
+
+res = connector_results(set)    # CU, CUR, CTF, CTM, CUP, CUPEQ</code></pre>
+</div>
+<p class="note">K4 to K6 above are placeholders to show the input; use values from tests or a rotational-stiffness model of the fastener.</p>
+<p>Checked by 3485 tests (Julia 1.12). With fixed axes and K4–K6 = 0, the results match an independent reference implementation of the coupled spring exactly over a cyclic plastic path; the Pinching4 model reproduces the OpenSees Pinching4 logic exactly. On a two-plate test with large rotations and plasticity, the results match Abaqus CONN3D2 (Cartesian, Cardan) at 99.95 to 99.99999 %. A rigid rotation of up to 1 rad gives zero force with LargeRotations. The tangent matches finite differences, and Newton converges quadratically. Cost per connector per iteration: about 28 µs with LargeRotations, 10 µs with SmallRotations.</p>
+</section>
+
+<p class="note" style="margin-top:28px">ConnectorElement.jl · MIT License · <a href="https://github.com/runtosolve/ConnectorElement.jl">GitHub repository</a></p>
+</main>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const NS='http://www.w3.org/2000/svg';
+const ac='#ff2e7e';
+const f3=v=>(Math.abs(v)<5e-5?0:v).toFixed(4);
+
+/* ---------- six components ---------- */
+const zig='<polyline points="4,28 12,28 16,18 24,38 32,18 40,38 44,28 52,28" fill="none" stroke="currentColor" stroke-width="2"/>';
+const coil='<path d="M28,28 m0,0 a3,3 0 1,1 6,0 a7,7 0 1,1 -14,0 a11,11 0 1,1 22,0 a15,15 0 0,1 -10,14" fill="none" stroke="currentColor" stroke-width="2"/>';
+const comps=[
+ ['1','CU1 / CTF1','slip along x · force/length',zig,true],
+ ['2','CU2 / CTF2','motion along y · force/length',zig,false],
+ ['3','CU3 / CTF3','slip along z · force/length',zig,true],
+ ['4','CUR1 / CTM1','rotation about x · moment/rad',coil,false],
+ ['5','CUR2 / CTM2','rotation about y · moment/rad',coil,false],
+ ['6','CUR3 / CTM3','rotation about z · moment/rad',coil,false]];
+$('comps').innerHTML=comps.map(([n,t,d,ic,c])=>`<div class="comp"><svg viewBox="0 0 56 56" style="color:${c?ac:'currentColor'}" aria-hidden="true">${ic}</svg><div><b>${n} · ${t}</b><span>${d}${c?' · often coupled plastic':''}</span></div></div>`).join('');
+
+/* ---------- backbone ---------- */
+{
+const k=474898.87, F=[850.078,2125.196,1700.157,781.577], p=[0,0.12505,0.20879,0.89330];
+const pts=[[0,0]].concat(F.map((f,i)=>[p[i]+f/k,f])); pts.push([1.05,F[3]]);
+const W=560,H=330,l=62,r=20,t=20,b=46, xs=x=>l+(W-l-r)*x/1.05, ys=y=>H-b-(H-t-b)*y/2400;
+let g='';
+for(const y of [0,500,1000,1500,2000]) g+=`<line x1="${l}" x2="${W-r}" y1="${ys(y)}" y2="${ys(y)}" stroke="var(--line)" stroke-width="1"/><text x="${l-8}" y="${ys(y)+4}" font-size="12" text-anchor="end" fill="var(--sub)">${y}</text>`;
+for(const x of [0,0.25,0.5,0.75,1]) g+=`<text x="${xs(x)}" y="${H-b+18}" font-size="12" text-anchor="middle" fill="var(--sub)">${x}</text>`;
+g+=`<text x="${(l+W-r)/2}" y="${H-8}" font-size="13" text-anchor="middle" fill="currentColor">slip (in)</text><text x="16" y="${(t+H-b)/2}" font-size="13" text-anchor="middle" fill="currentColor" transform="rotate(-90 16 ${(t+H-b)/2})">force (lbf)</text>`;
+g+=`<polyline points="${pts.map(([x,y])=>xs(x).toFixed(1)+','+ys(y).toFixed(1)).join(' ')}" fill="none" stroke="${ac}" stroke-width="2.5"/>`;
+pts.slice(1,5).forEach(([x,y])=>g+=`<circle cx="${xs(x)}" cy="${ys(y)}" r="4.5" fill="var(--bg)" stroke="${ac}" stroke-width="2"/>`);
+g+=`<text x="${xs(0.012)+8}" y="${ys(850)+4}" font-size="12" fill="currentColor">yield 850, slope K</text>`;
+g+=`<text x="${xs(0.13)+8}" y="${ys(2125)-8}" font-size="12" fill="currentColor">peak 2125</text>`;
+g+=`<text x="${xs(0.9)}" y="${ys(781.6)+22}" font-size="12" text-anchor="middle" fill="currentColor">flat beyond table</text>`;
+$('bb').innerHTML=g;
+}
+
+/* ---------- yield circle ---------- */
+{
+const cx=250,cy=165,R0=95,R1=125;
+const th=-0.55, tx=cx+205*Math.cos(th), ty=cy+205*Math.sin(th), rx=cx+R1*Math.cos(th), ry=cy+R1*Math.sin(th);
+let g=`<defs><marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker></defs>`;
+g+=`<line x1="${cx-160}" y1="${cy}" x2="${cx+180}" y2="${cy}" stroke="currentColor" stroke-width="1.2" marker-end="url(#ah2)"/><text x="${cx+186}" y="${cy+4}" font-size="13" fill="currentColor">F1</text>`;
+g+=`<line x1="${cx}" y1="${cy+150}" x2="${cx}" y2="${cy-155}" stroke="currentColor" stroke-width="1.2" marker-end="url(#ah2)"/><text x="${cx+8}" y="${cy-150}" font-size="13" fill="currentColor">F3</text>`;
+g+=`<circle cx="${cx}" cy="${cy}" r="${R0}" fill="none" stroke="var(--ghost)" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+g+=`<circle cx="${cx}" cy="${cy}" r="${R1}" fill="none" stroke="${ac}" stroke-width="2.5"/>`;
+g+=`<line x1="${tx}" y1="${ty}" x2="${rx}" y2="${ry}" stroke="currentColor" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#ah2)"/>`;
+g+=`<circle cx="${tx}" cy="${ty}" r="5" fill="currentColor"/><text x="${tx+10}" y="${ty+4}" font-size="13" fill="currentColor">trial force</text>`;
+g+=`<line x1="${cx}" y1="${cy}" x2="${rx}" y2="${ry}" stroke="${ac}" stroke-width="1.2" stroke-dasharray="2 3"/>`;
+g+=`<circle cx="${rx}" cy="${ry}" r="5" fill="${ac}"/><text x="${rx+12}" y="${ry+20}" font-size="13" fill="currentColor">returned force</text>`;
+g+=`<text x="${cx-R0*0.5}" y="${cy+R0*0.5+4}" font-size="12" fill="var(--sub)" text-anchor="middle">Fy at start</text>`;
+g+=`<text x="${cx-R1*0.71-8}" y="${cy+R1*0.71+16}" font-size="12" fill="${ac}" text-anchor="end">Fy(p) after hardening</text>`;
+g+=`<text x="410" y="230" font-size="13" fill="currentColor">plastic slip goes</text><text x="410" y="248" font-size="13" fill="currentColor">along the radius</text>`;
+$('yc').innerHTML=g;
+}
+
+/* ---------- flow ---------- */
+{
+const bx=[[20,'Ferrite u','global vector'],[205,'gather d','12 dofs: uA θA uB θB'],[390,'kinematics','q: 6 relative motions'],[575,'behaviour','Q, C, trial state'],[760,'element','fe = JᵀQ, Ke = JᵀCJ + G'],[945,'assemble','into K and r']];
+const w=165,h=74,y=60;
+let g=`<defs><marker id="ah3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker></defs>`;
+bx.forEach(([x,t,s],i)=>{
+ const hot=i===2||i===3;
+ g+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="9" fill="var(--card)" stroke="${hot?ac:'var(--line)'}" stroke-width="${hot?2.2:1.5}"/>`;
+ g+=`<text x="${x+w/2}" y="${y+31}" font-size="16" font-weight="600" text-anchor="middle" fill="currentColor">${t}</text><text x="${x+w/2}" y="${y+53}" font-size="12" text-anchor="middle" fill="var(--sub)">${s}</text>`;
+ if(i<bx.length-1) g+=`<line x1="${x+w+2}" y1="${y+h/2}" x2="${x+185-3}" y2="${y+h/2}" stroke="currentColor" stroke-width="1.5" marker-end="url(#ah3)"/>`;
+});
+// not converged: loop over the top back to gather d
+g+=`<path d="M${945+w/2},${y} V${y-26} H${205+w/2} V${y-3}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#ah3)"/>`;
+g+=`<text x="${(205+945+w)/2}" y="${y-32}" font-size="13" text-anchor="middle" fill="currentColor">not converged: next iteration, from the same committed state</text>`;
+// converged: commit
+const ly=y+h+56, bw=220, bh=44;
+g+=`<line x1="${945+w/2}" y1="${y+h}" x2="${945+w/2}" y2="${ly-3}" stroke="currentColor" stroke-width="1.5" marker-end="url(#ah3)"/>`;
+g+=`<text x="${945+w/2+8}" y="${y+h+32}" font-size="13" fill="currentColor">converged</text>`;
+g+=`<rect x="${945+w/2-bw/2}" y="${ly}" width="${bw}" height="${bh}" rx="9" fill="var(--card)" stroke="${ac}" stroke-width="2"/><text x="${945+w/2}" y="${ly+27}" font-size="14" text-anchor="middle" fill="currentColor">commit_connectors!</text>`;
+// cut-back: restore
+g+=`<rect x="${575+w/2-bw/2}" y="${ly}" width="${bw}" height="${bh}" rx="9" fill="var(--card)" stroke="var(--line)" stroke-width="1.5"/><text x="${575+w/2}" y="${ly+27}" font-size="14" text-anchor="middle" fill="currentColor">restore_connectors!</text>`;
+g+=`<line x1="${575+w/2}" y1="${ly}" x2="${575+w/2}" y2="${y+h+3}" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#ah3)"/>`;
+g+=`<text x="${575+w/2-8}" y="${y+h+32}" font-size="13" text-anchor="end" fill="currentColor">step fails: cut back</text>`;
+$('fl').innerHTML=g;
+}
+}
+</script>
+<script>
+{
+const $=i=>document.getElementById(i), ac='#ff2e7e', R2D=180/Math.PI;
+const f4=v=>(Math.abs(v)<5e-5?0:v).toFixed(4);
+/* sliders: node A and node B, translations and rotation-vector components */
+const dofs=[['ux','u<sub>X</sub>',-1,1],['uy','u<sub>Y</sub>',-1,1],['uz','u<sub>Z</sub>',-1,1],['tx','θ<sub>X</sub>',-60,60],['ty','θ<sub>Y</sub>',-60,60],['tz','θ<sub>Z</sub>',-60,60]];
+$('sl3').innerHTML=['A','B'].map(n=>`<div class="ctl2"><b>Node ${n}</b>`+dofs.map(([k,l,a,b])=>`<label for="${n}${k}"><span>${l}</span><input id="${n}${k}" type="range" min="${a}" max="${b}" step="any" value="0"><output id="o${n}${k}"></output></label>`).join('')+'</div>').join('');
+const val=id=>+$(id).value;
+/* small linear algebra */
+const add=(a,b)=>a.map((x,i)=>x+b[i]), sub=(a,b)=>a.map((x,i)=>x-b[i]), sc=(a,s)=>a.map(x=>x*s);
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const mv=(R,v)=>[0,1,2].map(i=>R[i][0]*v[0]+R[i][1]*v[1]+R[i][2]*v[2]);
+const mtv=(R,v)=>[0,1,2].map(i=>R[0][i]*v[0]+R[1][i]*v[1]+R[2][i]*v[2]);
+const mtm=(A,B)=>[0,1,2].map(i=>[0,1,2].map(j=>A[0][i]*B[0][j]+A[1][i]*B[1][j]+A[2][i]*B[2][j]));
+const I3=[[1,0,0],[0,1,0],[0,0,1]];
+function expm(t){const th=Math.hypot(...t);if(th<1e-12)return I3;const k=sc(t,1/th),c=Math.cos(th),s=Math.sin(th),v=1-c;
+ return [[c+k[0]*k[0]*v,k[0]*k[1]*v-k[2]*s,k[0]*k[2]*v+k[1]*s],[k[1]*k[0]*v+k[2]*s,c+k[1]*k[1]*v,k[1]*k[2]*v-k[0]*s],[k[2]*k[0]*v-k[1]*s,k[2]*k[1]*v+k[0]*s,c+k[2]*k[2]*v]]}
+function cardan(R){const p2=Math.asin(Math.max(-1,Math.min(1,R[0][2])));return {p:[Math.atan2(-R[1][2],R[2][2]),p2,Math.atan2(-R[0][1],R[0][0])],sing:Math.abs(Math.cos(p2))<1e-3}}
+/* camera */
+let yaw=-0.62, pitch=0.32, mode='C';
+const SC=92, CX=320, CY=235;
+function proj(p,off){const x=p[0],y=p[1]+off,z=p[2];const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+ const x1=cy*x+sy*z, z1=-sy*x+cy*z, y1=cp*y-sp*z1;return [CX+SC*x1, CY-SC*y1]}
+const ln=(a,b,col,w,extra='')=>`<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="${col}" stroke-width="${w}" ${extra}/>`;
+function compute(){
+ const g=n=>({u:[val(n+'ux'),val(n+'uy'),val(n+'uz')],t:[val(n+'tx'),val(n+'ty'),val(n+'tz')].map(x=>x/R2D)});
+ const A=g('A'),B=g('B'),D=val('d3'),Dv=[0,-D,0];
+ const RA=expm(A.t),RB=expm(B.t),r=sub(B.u,A.u),cd=cardan(mtm(RA,RB));
+ const C={q:[...sub(mtv(RA,add(Dv,r)),Dv),...cd.p],ref:add(A.u,mv(RA,Dv)),fr:RA};
+ const L={q:[...add(r,cross(Dv,A.t)),...sub(B.t,A.t)],ref:add(A.u,add(Dv,cross(A.t,Dv))),fr:RA};
+ const F={q:[...r,...sub(B.t,A.t)],ref:add(A.u,Dv),fr:I3};
+ return {A,B,D,Dv,RA,RB,C,L,F,sing:cd.sing};
+}
+function plate(c,R,col,off){const h=0.75;const P=[[-h,0,-h],[h,0,-h],[h,0,h],[-h,0,h]].map(p=>proj(add(c,mv(R,p)),off));
+ return `<polygon points="${P.map(p=>p.map(x=>x.toFixed(1)).join(',')).join(' ')}" fill="${col}" fill-opacity=".16" stroke="${col}" stroke-width="1.4"/>`}
+function triad(o,R,col,len,w,labels,off){const O=proj(o,off);let s='';[0,1,2].forEach(j=>{const e=[R[0][j],R[1][j],R[2][j]],T=proj(add(o,sc(e,len)),off),L=proj(add(o,sc(e,len*1.17)),off);
+ s+=ln(O,T,col,w,'marker-end="url(#ah3)"');if(labels)s+=`<text x="${(L[0]-6).toFixed(1)}" y="${(L[1]+5).toFixed(1)}" font-size="14" font-weight="600" fill="${col}">${labels[j]}</text>`});return s}
+function draw(){
+ for(const n of ['A','B'])for(const [k] of dofs){const v=val(n+k);$('o'+n+k).textContent=k[0]==='t'?v.toFixed(1)+'°':v.toFixed(2)}
+ $('od3').textContent=val('d3').toFixed(1);
+ const S=compute(),k=S[mode],off=S.D/2,xB=add(S.Dv,S.B.u),xA=S.A.u;
+ let g='';
+ // global triad
+ const G0=[60,420];[[1,0,0,'X'],[0,1,0,'Y'],[0,0,1,'Z']].forEach(([x,y,z,l])=>{const p=proj([x*0.45,y*0.45,z*0.45],0),o=proj([0,0,0],0),d=[p[0]-o[0],p[1]-o[1]];
+  g+=ln(G0,[G0[0]+d[0],G0[1]+d[1]],'var(--ghost)',1.3,'marker-end="url(#ah3)"')+`<text x="${(G0[0]+d[0]*1.3-4).toFixed(1)}" y="${(G0[1]+d[1]*1.3+4).toFixed(1)}" font-size="12" fill="var(--ghost)">${l}</text>`});
+ // initial positions
+ const a0=proj([0,0,0],off),b0=proj(S.Dv,off);
+ g+=ln(a0,b0,'var(--ghost)',1,'stroke-dasharray="4 4"')+`<circle cx="${a0[0]}" cy="${a0[1]}" r="4" fill="none" stroke="var(--ghost)" stroke-dasharray="3 3"/><circle cx="${b0[0]}" cy="${b0[1]}" r="4" fill="none" stroke="var(--ghost)" stroke-dasharray="3 3"/>`;
+ // plates
+ g+=plate(xB,S.RB,'var(--b)',off)+plate(xA,S.RA,'var(--a)',off);
+ const pa=proj(xA,off),pb=proj(xB,off),pr=proj(k.ref,off);
+ g+=ln(pa,pb,'var(--ink)',1.2);
+ // axes
+ g+=triad(xB,S.RB,'var(--b)',0.55,1.4,null,off)+triad(xA,k.fr,ac,1.0,2.2,['x','y','z'],off);
+ // carried point and relative translation
+ g+=`<circle cx="${pr[0].toFixed(1)}" cy="${pr[1].toFixed(1)}" r="6" fill="none" stroke="${ac}" stroke-width="1.5" stroke-dasharray="3 2"/>`;
+ if(Math.hypot(pb[0]-pr[0],pb[1]-pr[1])>3)g+=ln(pr,pb,ac,3,'marker-end="url(#ah3)"');
+ g+=`<circle cx="${pa[0].toFixed(1)}" cy="${pa[1].toFixed(1)}" r="6" fill="var(--a)"/><text x="${(pa[0]-34).toFixed(1)}" y="${(pa[1]-12).toFixed(1)}" font-size="15" font-weight="600" stroke="#fff" stroke-width="4" paint-order="stroke" fill="var(--a)">A</text>`;
+ g+=`<circle cx="${pb[0].toFixed(1)}" cy="${pb[1].toFixed(1)}" r="6" fill="var(--b)"/><text x="${(pb[0]-34).toFixed(1)}" y="${(pb[1]+8).toFixed(1)}" font-size="15" font-weight="600" stroke="#fff" stroke-width="4" paint-order="stroke" fill="var(--b)">B</text>`;
+ $('v3g').innerHTML=g;
+ const names={C:'Large rotations',L:'Small rotations',F:'Fixed axes'};
+ $('q3').innerHTML=['C','L','F'].map(m=>`<tr class="${m===mode?'sel':''}"><td>${names[m]}</td>${S[m].q.map(f4).map(x=>`<td>${x}</td>`).join('')}</tr>`).join('');
+ const twist=Math.abs(S.A.t[1])>1e-6&&Math.abs(S.A.t[0])<1e-9&&Math.abs(S.A.t[2])<1e-9;
+ const rigidC=S.C.q.every(x=>Math.abs(x)<1e-4)&&S.A.t.some(x=>Math.abs(x)>1e-6);
+ $('m3').textContent=S.sing?'CUR2 is near ±90°: Cardan angles reach gimbal lock here. Put the axis that may rotate most on local 1 or 3.'
+  :rigidC?'Both nodes move as one rigid body: LargeRotations reads zero on all six components; the others read slip and rotation that are not there.'
+  :twist&&Math.hypot(...S.B.u.map((x,i)=>x-S.A.u[i]))>1e-6?'A twists about the fastener axis y: the shear axes x and z turn with it, so LargeRotations moves the slip from CU1 into CU3. CUR2 is the twist.'
+  :'Lengths in any consistent unit, rotations in rad. Rotation sliders set rotation-vector components.';
+}
+function setMode(m){mode=m;for(const [id,v] of [['n3C','C'],['n3L','L'],['n3F','F']])$(id).setAttribute('aria-pressed',m===v);draw()}
+$('n3C').onclick=()=>setMode('C');$('n3L').onclick=()=>setMode('L');$('n3F').onclick=()=>setMode('F');
+document.querySelectorAll('#sl3 input, #d3').forEach(e=>e.addEventListener('input',draw));
+function set(o){for(const n of ['A','B'])for(const [k] of dofs)$(n+k).value=(o[n+k]??0);draw()}
+$('r1').onclick=()=>set({Aty:30,Bux:0.5});
+$('r2').onclick=()=>set({Atx:20});
+$('r3').onclick=()=>set({Atx:20,Atz:20});
+$('r4').onclick=()=>{const t=[15,25,10].map(x=>x/R2D),R=expm(t),D=val('d3'),Dv=[0,-D,0],uA=[0.2,0.1,-0.1],uB=add(uA,sub(mv(R,Dv),Dv));
+ set({Aux:uA[0],Auy:uA[1],Auz:uA[2],Atx:15,Aty:25,Atz:10,Bux:uB[0],Buy:uB[1],Buz:uB[2],Btx:15,Bty:25,Btz:10})};
+$('r0').onclick=()=>set({});
+/* orbit */
+let drag=null;const sv=$('v3');
+sv.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY,yaw,pitch];sv.setPointerCapture(e.pointerId);sv.style.cursor='grabbing'});
+sv.addEventListener('pointermove',e=>{if(!drag)return;yaw=drag[2]+(e.clientX-drag[0])*0.01;pitch=Math.max(-1.4,Math.min(1.4,drag[3]+(e.clientY-drag[1])*0.01));draw()});
+const end=()=>{drag=null;sv.style.cursor='grab'};sv.addEventListener('pointerup',end);sv.addEventListener('pointercancel',end);
+draw();
+}
+</script>
+</body>
+</html>

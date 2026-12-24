@@ -1,0 +1,61 @@
+# Example Pinching4 parameter set with pinching and cyclic damage (lbf, in).
+# [fields] are the backbone and cyclic parameters; [damage_overrides] set the damage terms.
+[fields]
+gammaF3 = 0.0
+strain1n = -0.00854
+stress1n = -1249.7499733333334
+uForceN = 0.06933533
+gammaK4 = 0.0
+gammaD4 = 0.0
+gammaF4 = 0.0
+strain4p = 0.2562
+stress2n = -2113.956638431373
+dmgtype = "energy"
+strain3n = -0.0854
+stress2p = 2113.956638431373
+gammaFLimit = 0.0
+gammaF2 = 0.0
+strain2n = -0.03416
+strain2p = 0.03416
+strain4n = -0.2562
+d = [0.0]
+stress3n = -2367.6358
+strain3p = 0.0854
+uForceP = 0.06933533
+gammaK1 = 0.0
+gammaD3 = 0.0
+stress4n = -1705.5649779458602
+rDispP = 0.7625445
+gammaK2 = 0.0
+strain1p = 0.00854
+rDispN = 0.7625445
+gammaD2 = 0.0
+rForceP = 0.0766523
+gammaD1 = 0.0
+gammaKLimit = 0.0
+gammaF1 = 0.0
+gammaDLimit = 0.0
+gE = 0.0
+stress1p = 1249.7499733333334
+stress3p = 2367.6358
+stress4p = 1705.5649779458602
+rForceN = 0.0766523
+gammaK3 = 0.0
+
+[damage_overrides]
+gammaF3 = 1.0
+gammaK1 = 1.0
+gammaK4 = 0.2
+gammaD4 = 2.0
+gammaD3 = 2.0
+gammaF4 = 1.0
+gammaK2 = 0.2
+gammaD2 = 0.5
+gammaFLimit = 0.9
+gammaD1 = 0.5
+gammaKLimit = 0.9
+gammaF1 = 1.0
+gammaDLimit = 0.5
+gE = 10.0
+gammaF2 = 0.0
+gammaK3 = 0.3
